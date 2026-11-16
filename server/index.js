@@ -11,6 +11,38 @@ const { GoogleGenAI } = require("@google/genai");
 const app = express();
 const PORT = 5000;
 
+// TAMBAHKAN FUNGSI RETRY DI SINI
+const sleep = (ms) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+async function generateWithRetry(model, contents, config) {
+  const delays = [2000, 4000, 8000];
+
+  for (let attempt = 0; attempt < delays.length; attempt++) {
+    try {
+      return await genAI.models.generateContent({
+        model,
+        contents,
+        config,
+      });
+    } catch (error) {
+      const is503 =
+        error.status === 503 ||
+        error.message?.includes('"code":503');
+
+      if (!is503 || attempt === delays.length - 1) {
+        throw error;
+      }
+
+      console.log(
+        `Gemini sedang sibuk. Mencoba kembali dalam ${delays[attempt] / 1000} detik...`
+      );
+
+      await sleep(delays[attempt]);
+    }
+  }
+}
+
 app.use(cors());
 app.use(express.json());
 
@@ -524,13 +556,13 @@ FORMAT OUTPUT WAJIB JSON:
     console.log("=== PROSES PEMBENTUKAN INSIGHT DIMULAI ===");
     console.log("Jumlah artikel:", articles.length);
 
-    const response = await genAI.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: {
+    const response = await generateWithRetry(
+      "gemini-3.8-flash",
+      prompt,
+      {
         responseMimeType: "application/json"
       }
-    });
+    );
 
     const result = JSON.parse(response.text);
 
