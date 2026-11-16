@@ -490,6 +490,7 @@ export default function MonitoringBerita() {
                   "No",
                   "Judul Berita",
                   "Sumber",
+                  "Platform",
                   "Tanggal",
                   "Relevansi",
                   "Aksi",
@@ -554,6 +555,20 @@ export default function MonitoringBerita() {
                     }}
                   >
                     {news.sumber || "-"}
+                  </td>
+
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span
+                      className="px-2 py-1 rounded-full text-xs font-medium"
+                      style={{
+                        backgroundColor:
+                          news.platform === "Instagram" ? "#FCE7F3" : "#DBEAFE",
+                        color:
+                          news.platform === "Instagram" ? "#BE185D" : "#1D4ED8",
+                      }}
+                    >
+                      {news.platform || "Google News"}
+                    </span>
                   </td>
 
                   <td

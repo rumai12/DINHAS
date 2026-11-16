@@ -55,6 +55,143 @@ const genAI = new GoogleGenAI({
 });
 
 // ========================================
+// KONFIGURASI APIFY INSTAGRAM
+// ========================================
+
+async function scrapeInstagram(keyword) {
+  const response = await fetch(
+    "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items?timeout=120&memory=1024",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${process.env.APIFY_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        directUrls: [
+          `https://www.instagram.com/explore/tags/${encodeURIComponent(keyword)}/`
+        ],
+        resultsType: "posts",
+        resultsLimit: 10,
+        onlyPostsNewerThan: "1 day"
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Apify Instagram error: ${response.status} - ${errorText}`);
+  }
+
+  return await response.json();
+}
+
+// ========================================
+// TEST SCRAPING INSTAGRAM
+// ========================================
+
+app.get("/api/instagram-test", async (req, res) => {
+  try {
+    const keyword = req.query.keyword || "gibran";
+
+    console.log("Mulai scraping Instagram:", keyword);
+
+    const results = await scrapeInstagram(keyword);
+
+    return res.json({
+      success: true,
+      total: results.length,
+      data: results
+    });
+
+  } catch (error) {
+    console.error("INSTAGRAM TEST ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// ========================================
+// SIMPAN HASIL INSTAGRAM KE DATABASE
+// ========================================
+
+async function saveInstagramPosts(posts, keyword) {
+  let saved = 0;
+
+  for (const post of posts) {
+    const title =
+      (post.caption || "").slice(0, 250) ||
+      "Postingan Instagram";
+
+    const content = post.caption || "";
+    const source = post.ownerUsername || "Instagram";
+    const url = post.url;
+    const publishedAt = post.timestamp;
+
+    if (!url || !publishedAt) continue;
+
+    const result = await pool.query(
+      `INSERT INTO news
+        (title, content, source, url, published_at, keyword, relevance, platform)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8
+       WHERE NOT EXISTS (
+         SELECT 1 FROM news WHERE url = $4
+       )
+       RETURNING url`,
+      [
+        title,
+        content,
+        source,
+        url,
+        publishedAt,
+        keyword,
+        "Belum Dianalisis",
+        "Instagram"
+      ]
+    );
+
+    if (result.rowCount > 0) {
+      saved++;
+    }
+  }
+
+  return saved;
+}
+
+// ========================================
+// SIMPAN HASIL SCRAPING INSTAGRAM
+// ========================================
+
+app.get("/api/instagram-save", async (req, res) => {
+  try {
+    const keyword = req.query.keyword || "gibran";
+
+    console.log("Mulai menyimpan Instagram:", keyword);
+
+    const results = await scrapeInstagram(keyword);
+    const saved = await saveInstagramPosts(results, keyword);
+
+    return res.json({
+      success: true,
+      totalScraped: results.length,
+      totalSaved: saved,
+      message: `${saved} postingan Instagram berhasil disimpan`
+    });
+
+  } catch (error) {
+    console.error("INSTAGRAM SAVE ERROR:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+});
+
+// ========================================
 // HALAMAN UTAMA
 // ========================================
 
@@ -240,7 +377,10 @@ app.post("/api/news", async (req, res) => {
 // ========================================
 
 app.post("/api/search", async (req, res) => {
-  const { keyword } = req.body;
+  const {
+  keyword,
+  platform = "Semua Platform"
+} = req.body;
 
   if (!keyword || keyword.trim() === "") {
     return res.status(400).json({
@@ -272,29 +412,62 @@ app.post("/api/search", async (req, res) => {
       });
     }
 
+        // SCRAPING INSTAGRAM
+    let instagramResults = [];
+
+    if (
+      platform === "Semua Platform" ||
+      platform === "Instagram"
+    ) {
+      try {
+        console.log("Mulai scraping Instagram:", searchKeyword);
+
+        instagramResults = await scrapeInstagram(searchKeyword);
+
+        await saveInstagramPosts(instagramResults, searchKeyword);
+
+        console.log(
+          "Instagram berhasil mengambil:",
+          instagramResults.length,
+          "postingan"
+        );
+      } catch (instagramError) {
+        console.error(
+          "Instagram gagal:",
+          instagramError.message
+        );
+      }
+    }
+
     console.log("\nMengambil berita dari database...");
 
     const result = await pool.query(
-      `SELECT
-        title,
-        content,
-        source,
-        url,
-        published_at,
-        keyword,
-        relevance
-      FROM news
-      WHERE keyword = $1
-      AND published_at >= NOW() - INTERVAL '48 hours'
-      ORDER BY published_at DESC`,
-      [searchKeyword]
-    );
+    `SELECT
+      title,
+      content,
+      source,
+      url,
+      published_at,
+      keyword,
+      relevance,
+      platform
+    FROM news
+    WHERE keyword = $1
+    AND published_at >= NOW() - INTERVAL '24 hours'
+    AND (
+      $2 = 'Semua Platform'
+      OR ($2 = 'Online' AND platform = 'Google News')
+      OR platform = $2
+    )
+    ORDER BY published_at DESC`,
+    [searchKeyword, platform]
+);
 
     const results = result.rows.map((news, index) => ({
       id: index + 1,
       judul: news.title,
       sumber: news.source,
-      platform: "Google News",
+      platform: news.platform || "Google News",
       tanggal: news.published_at,
       relevansi: news.relevance || "Kurang Relevan",
       sentimen: "Belum dianalisis",
@@ -340,6 +513,8 @@ app.post("/api/search", async (req, res) => {
     });
   }
 });
+
+
 
 // ========================================
 // PERANGKUMAN BERITA MENGGUNAKAN GEMINI AI
