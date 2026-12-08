@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
@@ -7,6 +6,7 @@ const pool = require("./db");
 const bcrypt = require("bcryptjs");
 const scrapeNews = require("./scraper");
 const { GoogleGenAI } = require("@google/genai");
+const OpenAI = require("openai");
 
 const app = express();
 const PORT = 5000;
@@ -15,10 +15,12 @@ const PORT = 5000;
 const sleep = (ms) =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-async function generateWithRetry(model, contents, config) {
-  const delays = [2000, 4000, 8000];
 
-  for (let attempt = 0; attempt < delays.length; attempt++) {
+
+async function generateWithRetry(model, contents, config) {
+  const delays = [2000, 4000];
+
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
       return await genAI.models.generateContent({
         model,
@@ -26,22 +28,80 @@ async function generateWithRetry(model, contents, config) {
         config,
       });
     } catch (error) {
-      const is503 =
-        error.status === 503 ||
-        error.message?.includes('"code":503');
+      const status = Number(error.status || error.code);
 
-      if (!is503 || attempt === delays.length - 1) {
+      const isTemporary =
+        [429, 500, 502, 503, 504].includes(status) ||
+        ["ECONNRESET", "ETIMEDOUT", "ECONNREFUSED"].includes(error.code);
+
+      if (!isTemporary || attempt === delays.length) {
         throw error;
       }
 
       console.log(
-        `Gemini sedang sibuk. Mencoba kembali dalam ${delays[attempt] / 1000} detik...`
+        `Gemini gagal sementara. Mencoba kembali dalam ${delays[attempt] / 1000} detik...`
       );
 
       await sleep(delays[attempt]);
     }
   }
 }
+
+
+async function generateWithFallback(prompt) {
+  try {
+    console.log("Mencoba AI utama: Gemini");
+
+    const response = await generateWithRetry(
+      "gemini-3.8-flash",
+      prompt,
+      { responseMimeType: "application/json" }
+    );
+
+    return {
+      text: response.text,
+      provider: "Gemini"
+    };
+
+  } catch (geminiError) {
+    console.error("GEMINI GAGAL:", geminiError.message);
+
+    if (!openai) {
+      throw new Error(
+        "Gemini gagal dan OpenAI API Key belum tersedia."
+      );
+    }
+
+    console.log("Beralih ke AI cadangan: OpenAI");
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: "Kamu adalah asisten analisis berita DINHAS. Jawab dalam format JSON yang valid."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ],
+      response_format: { type: "json_object" }
+    });
+
+    const text = response.choices[0]?.message?.content;
+
+    if (!text) {
+      throw new Error("OpenAI tidak menghasilkan jawaban.");
+    }
+
+    return {
+      text,
+      provider: "OpenAI"
+    };
+  }
+}
+
 
 app.use(cors());
 app.use(express.json());
@@ -53,6 +113,12 @@ app.use(express.json());
 const genAI = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY
 });
+
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY
+    })
+  : null;
 
 // ========================================
 // KONFIGURASI APIFY INSTAGRAM
@@ -589,21 +655,17 @@ ${articleText}
     console.log("=== PROSES PERANGKUMAN DIMULAI ===");
     console.log("Panjang prompt:", prompt.length, "karakter");
 
-    const response = await genAI.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json"
-      }
-    });
+    const aiResponse = await generateWithFallback(prompt);
+
+    console.log("AI yang digunakan:", aiResponse.provider);
 
     console.log(
-      "Waktu respons Gemini:",
+      "Waktu respons AI:",
       ((Date.now() - startTime) / 1000).toFixed(2),
       "detik"
     );
 
-    const result = JSON.parse(response.text);
+    const result = JSON.parse(aiResponse.text);
 
     if (
       typeof result.summary !== "string" ||
@@ -620,7 +682,7 @@ ${articleText}
 
     return res.json({
       success: true,
-      message: "Berita berhasil dirangkum menggunakan Gemini AI.",
+      message: `Berita berhasil dirangkum menggunakan ${aiResponse.provider} AI.`,
       data: {
         summary: result.summary,
         keyPoints: result.keyPoints
@@ -731,15 +793,11 @@ FORMAT OUTPUT WAJIB JSON:
     console.log("=== PROSES PEMBENTUKAN INSIGHT DIMULAI ===");
     console.log("Jumlah artikel:", articles.length);
 
-    const response = await generateWithRetry(
-      "gemini-3.8-flash",
-      prompt,
-      {
-        responseMimeType: "application/json"
-      }
-    );
+    const aiResponse = await generateWithFallback(prompt);
 
-    const result = JSON.parse(response.text);
+    console.log("AI yang digunakan:", aiResponse.provider);
+
+    const result = JSON.parse(aiResponse.text);
 
     if (
       typeof result.keyInsight !== "string" ||
@@ -759,7 +817,7 @@ FORMAT OUTPUT WAJIB JSON:
 
     return res.json({
       success: true,
-      message: "Insight berhasil dibentuk menggunakan Gemini AI.",
+      message: `Insight berhasil dibentuk menggunakan ${aiResponse.provider} AI.`,
       data: result
     });
 

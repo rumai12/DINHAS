@@ -28,13 +28,15 @@ const relevan = newsData.filter(n => n.relevansi === "Relevan");
 
 function SlideContainer({ children }: { children: React.ReactNode }) {
   return (
-    <div className="w-full rounded-xl overflow-hidden relative flex flex-col" style={{ backgroundColor: NAVY, aspectRatio: "16/9" }}>
-      <div className="absolute top-0 right-0 w-32 h-32 opacity-5 pointer-events-none">
-        <svg viewBox="0 0 100 100" fill="none"><circle cx="100" cy="0" r="80" fill={GOLD} /></svg>
-      </div>
-      <div className="absolute bottom-0 left-0 w-20 h-20 opacity-5 pointer-events-none">
-        <svg viewBox="0 0 100 100" fill="none"><circle cx="0" cy="100" r="60" fill={GOLD} /></svg>
-      </div>
+    <div
+      className="w-full rounded-xl overflow-hidden relative flex flex-col"
+      style={{
+        aspectRatio: "9/16",
+        backgroundImage: "url('/images/background.png')",
+        backgroundSize: "100% 100%",
+        backgroundPosition: "center",
+      }}
+    >
       <div className="absolute bottom-3 right-4 flex items-center gap-1.5 opacity-30 pointer-events-none">
         <div className="w-3.5 h-3.5 rounded flex items-center justify-center" style={{ backgroundColor: GOLD }}>
           <span className="text-white font-bold" style={{ fontSize: "7px" }}>D</span>
@@ -59,25 +61,34 @@ function SlideHeader({ title, sub }: { title: string; sub?: string }) {
 }
 
 const slides = [
-  {
-    label: "Judul Isu",
-    render: () => (
-      <SlideContainer>
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-8 md:px-12">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="w-7 h-7 rounded flex items-center justify-center" style={{ backgroundColor: GOLD }}>
-              <span className="text-white font-bold text-sm">D</span>
-            </div>
-            <span className="text-white text-base font-bold" style={{ fontFamily: "DM Sans, sans-serif" }}>DINHAS</span>
-          </div>
-          <h1 className="text-base md:text-2xl font-bold text-white mb-3 leading-snug" style={{ fontFamily: "DM Sans, sans-serif" }}>
-            Laporan Monitoring Berita<br />Kebakaran PT Anisa Jaya Utama Brebes
-          </h1>
-          <div className="w-12 h-0.5 mb-3" style={{ backgroundColor: GOLD }} />
-          <p className="text-xs md:text-sm" style={{ color: "rgba(255,255,255,0.6)" }}>Periode Monitoring: 13–21 September 2026</p>
-        </div>
-      </SlideContainer>
-    ),
+{
+  label: "Judul Isu",
+  render: () => (
+    <div
+      className="w-full relative overflow-hidden"
+      style={{ aspectRatio: "9/16" }}
+    >
+      <img
+        src="/images/cover.png"
+        alt="Cover Laporan Patroli Siber"
+        className="absolute inset-0 w-full h-full object-cover"
+      />
+
+      <div className="absolute left-[10%] top-[49%]">
+        <h1
+          className="font-bold uppercase text-black text-3xl md:text-5xl"
+          style={{ fontFamily: "'Antonio', sans-serif" }}
+        >
+          {new Date().toLocaleDateString("id-ID", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          }).toUpperCase()}
+        </h1>
+      </div>
+    </div>
+  ),
   },
   {
     label: "Ringkasan Informasi",
@@ -362,7 +373,7 @@ export default function LaporanPreview() {
 
         {/* Main preview */}
         <div className="flex-1 min-w-0">
-          <div className="mb-4">
+          <div className="mb-4 w-full max-w-4xl mx-auto">
             {slides[current].render()}
           </div>
 

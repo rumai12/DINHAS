@@ -17,6 +17,7 @@
     "dotenv": "^18.0.4",
     "express": "^5.2.1",
     "google-news-url-decoder": "^1.2.2",
+    "openai": "^7.65.0",
     "pg": "^8.23.0",
     "rss-parser": "^3.13.0"
   }
