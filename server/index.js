@@ -227,6 +227,225 @@ async function saveInstagramPosts(posts, keyword) {
   return saved;
 }
 
+
+// ========================================
+// KONFIGURASI APIFY FACEBOOK
+// ========================================
+console.log(
+  "APIFY TOKEN TERBACA:",
+  Boolean(process.env.APIFY_TOKEN)
+);
+
+async function scrapeFacebook(keyword) {
+  const response = await fetch(
+    "https://api.apify.com/v2/acts/scraper_one~facebook-posts-search/run-sync-get-dataset-items?timeout=120&memory=1024",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.APIFY_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        query: keyword,
+        resultsCount: 10,
+        searchType: "latest"
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Apify Facebook error: ${response.status} - ${errorText}`
+    );
+  }
+
+  return await response.json();
+}
+
+// ========================================
+// SCRAPING TWITTER / X DENGAN APIFY
+// ========================================
+
+async function scrapeTwitter(keyword) {
+  const response = await fetch(
+    "https://api.apify.com/v2/acts/apidojo~tweet-scraper/run-sync-get-dataset-items?timeout=120&memory=256",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.APIFY_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        searchTerms: [keyword],
+        maxItems: 10,
+        sort: "Latest"
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Apify Twitter error: ${response.status} - ${errorText}`
+    );
+  }
+
+  return await response.json();
+}
+
+// ========================================
+// SCRAPING YOUTUBE DENGAN APIFY
+// ========================================
+
+async function scrapeYouTube(keyword) {
+  const response = await fetch(
+    "https://api.apify.com/v2/acts/streamers~youtube-scraper/run-sync-get-dataset-items?timeout=120&memory=1024",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.APIFY_TOKEN}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        searchQueries: [keyword],
+        maxResults: 10,
+        maxResultsShorts: 0,
+        maxResultStreams: 0
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Apify YouTube error: ${response.status} - ${errorText}`
+    );
+  }
+
+  return await response.json();
+}
+
+// ========================================
+// SIMPAN HASIL FACEBOOK KE DATABASE
+// ========================================
+
+async function saveFacebookPosts(posts, keyword) {
+  let saved = 0;
+
+  for (const post of posts) {
+    const content = post.postText || "";
+    const title = content.slice(0, 250) || "Postingan Facebook";
+    const source = post.author?.name || "Facebook";
+    const url = post.url;
+
+    // Timestamp Facebook dari Apify menggunakan milidetik
+    const publishedAt = new Date(Number(post.timestamp));
+
+    if (
+      !url ||
+      !post.timestamp ||
+      Number.isNaN(publishedAt.getTime())
+    ) {
+      continue;
+    }
+
+    // Hanya simpan postingan dalam 24 jam terakhir
+    const batasWaktu = Date.now() - 24 * 60 * 60 * 1000;
+
+    if (publishedAt.getTime() < batasWaktu) {
+      continue;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO news
+        (title, content, source, url, published_at, keyword, relevance, platform)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8
+       WHERE NOT EXISTS (
+         SELECT 1 FROM news WHERE url = $4
+       )
+       RETURNING url`,
+      [
+        title,
+        content,
+        source,
+        url,
+        publishedAt,
+        keyword,
+        "Belum Dianalisis",
+        "Facebook"
+      ]
+    );
+
+    if (result.rowCount > 0) {
+      saved++;
+    }
+  }
+
+  return saved;
+}
+
+// ========================================
+// SIMPAN HASIL TWITTER / X KE DATABASE
+// ========================================
+
+async function saveTwitterPosts(posts, keyword) {
+  let saved = 0;
+
+  for (const post of posts) {
+    const content = post.text || "";
+    const title = content.slice(0, 250) || "Postingan Twitter/X";
+    const source =
+      post.author?.userName ||
+      post.author?.name ||
+      "Twitter/X";
+
+    const url = post.url || post.twitterUrl;
+    const publishedAt = new Date(post.createdAt);
+
+    if (
+      !url ||
+      !post.createdAt ||
+      Number.isNaN(publishedAt.getTime())
+    ) {
+      continue;
+    }
+
+    // Hanya simpan postingan dalam 24 jam terakhir
+    const batasWaktu = Date.now() - 24 * 60 * 60 * 1000;
+
+    if (publishedAt.getTime() < batasWaktu) {
+      continue;
+    }
+
+    const result = await pool.query(
+      `INSERT INTO news
+        (title, content, source, url, published_at, keyword, relevance, platform)
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8
+       WHERE NOT EXISTS (
+         SELECT 1 FROM news WHERE url = $4
+       )
+       RETURNING url`,
+      [
+        title,
+        content,
+        source,
+        url,
+        publishedAt,
+        keyword,
+        "Belum Dianalisis",
+        "Twitter/X"
+      ]
+    );
+
+    if (result.rowCount > 0) {
+      saved++;
+    }
+  }
+
+  return saved;
+}
+
 // ========================================
 // SIMPAN HASIL SCRAPING INSTAGRAM
 // ========================================
@@ -458,6 +677,8 @@ app.post("/api/search", async (req, res) => {
   try {
     const searchKeyword = keyword.trim();
 
+    console.log("PLATFORM DITERIMA BACKEND:", platform);
+
     console.log("\n================================");
     console.log("PENCARIAN USER");
     console.log("Keyword:", searchKeyword);
@@ -501,6 +722,79 @@ app.post("/api/search", async (req, res) => {
         console.error(
           "Instagram gagal:",
           instagramError.message
+        );
+      }
+    }
+
+    // SCRAPING FACEBOOK
+    let facebookResults = [];
+
+    if (
+      platform === "Semua Platform" ||
+      platform === "Facebook"
+    ) {
+      try {
+        console.log("Mulai scraping Facebook:", searchKeyword);
+
+        facebookResults = await scrapeFacebook(searchKeyword);
+
+        const savedFacebook = await saveFacebookPosts(
+          facebookResults,
+          searchKeyword
+        );
+
+        console.log(
+          "Facebook berhasil mengambil:",
+          facebookResults.length,
+          "postingan"
+        );
+
+        console.log(
+          "Facebook berhasil menyimpan:",
+          savedFacebook,
+          "postingan"
+        );
+
+      } catch (facebookError) {
+        console.error(
+          "Facebook gagal:",
+          facebookError.message
+        );
+      }
+    }
+    // SCRAPING TWITTER / X
+    let twitterResults = [];
+
+    if (
+      platform === "Semua Platform" ||
+      platform === "Twitter/X"
+    ) {
+      try {
+        console.log("Mulai scraping Twitter/X:", searchKeyword);
+
+        twitterResults = await scrapeTwitter(searchKeyword);
+
+        const savedTwitter = await saveTwitterPosts(
+          twitterResults,
+          searchKeyword
+        );
+
+        console.log(
+          "Twitter/X berhasil mengambil:",
+          twitterResults.length,
+          "postingan"
+        );
+
+        console.log(
+          "Twitter/X berhasil menyimpan:",
+          savedTwitter,
+          "postingan"
+        );
+
+      } catch (twitterError) {
+        console.error(
+          "Twitter/X gagal:",
+          twitterError.message
         );
       }
     }
