@@ -34,6 +34,7 @@ export default function Perangkuman() {
   const [keyPoints, setKeyPoints] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [summary, setSummary] = useState("");
+  const [reportSections, setReportSections] = useState<any>(null);
 
   useEffect(() => {
     const savedResult = sessionStorage.getItem("dinhas_search_result");
@@ -59,6 +60,40 @@ export default function Perangkuman() {
   }, []);
 
   const relevan = relevantNews;
+
+  const selectedArticles = relevantNews.filter((n) =>
+  selected.has(n.id)
+  );
+
+  // Mengambil topik yang paling sering muncul
+  const topicCounts = selectedArticles.reduce((acc, n) => {
+    const topic = n.topik || "Tidak diketahui";
+    acc[topic] = (acc[topic] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const activeIssue =
+    Object.entries(topicCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ||
+    "Belum ada berita dipilih";
+
+  // Menghitung periode berdasarkan tanggal berita
+  const dates = selectedArticles
+    .map((n) => new Date(n.tanggal))
+    .filter((date) => !isNaN(date.getTime()));
+
+  const formatDate = (date: Date) =>
+    date.toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
+  const analysisPeriod =
+    dates.length > 0
+      ? `${formatDate(new Date(Math.min(...dates.map((d) => d.getTime()))))} – ${formatDate(
+          new Date(Math.max(...dates.map((d) => d.getTime())))
+        )}`
+      : "Belum tersedia";
 
   const [processing, setProcessing] = useState(false);
   const [summaryDone, setSummaryDone] = useState(true);
@@ -121,6 +156,7 @@ export default function Perangkuman() {
       // Tampilkan hasil ringkasan AI
       setSummary(data.data.summary);
       setKeyPoints(data.data.keyPoints);
+      setReportSections(data.data.reportSections || null);
 
       // Simpan data untuk halaman Insight
       sessionStorage.setItem(
@@ -129,6 +165,7 @@ export default function Perangkuman() {
           articles: selectedArticles,
           summary: data.data.summary,
           keyPoints: data.data.keyPoints,
+          reportSections: data.data.reportSections || null,
         })
       );
 
@@ -163,19 +200,18 @@ export default function Perangkuman() {
       {/* Header info — 2 cols on mobile, 4 on desktop */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-4 md:mb-5">
         {[
-          { label: "Isu Aktif", value: "Kebakaran PT Anisa Jaya Utama Brebes" },
-          { label: "Artikel Dipilih", value: `${selected.size} dari ${relevan.length}` },
+          { label: "Isu Aktif", value: activeIssue },
+          {
+            label: "Artikel Dipilih",
+            value: `${selected.size} dari ${relevan.length}`,
+          },
           {
             label: "Sumber Digunakan",
             value: `${[
-              ...new Set(
-                relevan
-                  .filter((n) => selected.has(n.id))
-                  .map((n) => n.sumber)
-              ),
+              ...new Set(selectedArticles.map((n) => n.sumber)),
             ].length} media`,
           },
-          { label: "Periode Analisis", value: "13–21 Sep 2026" },
+          { label: "Periode Analisis", value: analysisPeriod },
         ].map((item) => (
           <div
             key={item.label}
@@ -566,8 +602,110 @@ export default function Perangkuman() {
               </div>
             )}
           </div>
+          
+          {/* HASIL PERANGKUMAN UNTUK LAPORAN */}
+          {reportSections && (
+            <div
+              className="bg-white rounded-xl border p-4 md:p-5 space-y-5"
+              style={{ borderColor: "#E2E8F0" }}
+            >
+              <h3 className="font-semibold text-base" style={{ color: NAVY }}>
+                Hasil Perangkuman untuk Laporan
+              </h3>
 
-          {/* Action buttons — wrap on mobile */}
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  1. Isu yang Berkembang
+                </h4>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {reportSections.isuBerkembang}
+                </p>
+              </section>
+
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  2. Analisa
+                </h4>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {reportSections.analisa}
+                </p>
+              </section>
+
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  3. Link Pemberitaan
+                </h4>
+                <ul className="space-y-3">
+                  {(reportSections.sources || []).map((source: any, index: number) => {
+                    const url =
+                      source.url?.match(/\((https?:\/\/[^)]+)\)/)?.[1] ||
+                      source.url;
+
+                    return (
+                      <li key={index} className="text-sm">
+                        <p className="font-medium text-slate-700">
+                          {source.judul}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {source.sumber} · {source.tanggal}
+                        </p>
+                        {url && (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-blue-600 underline break-all"
+                          >
+                            Buka pemberitaan
+                          </a>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  4. Dampak Nasional
+                </h4>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {reportSections.dampakNasional}
+                </p>
+              </section>
+
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  5. Dampak Jawa Tengah
+                </h4>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {reportSections.dampakJawaTengah}
+                </p>
+              </section>
+
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  6. Kesimpulan
+                </h4>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {reportSections.kesimpulan}
+                </p>
+              </section>
+
+              <section>
+                <h4 className="font-semibold text-sm mb-2" style={{ color: NAVY }}>
+                  7. Saran
+                </h4>
+                <ul className="list-disc pl-5 space-y-1 text-sm text-slate-600">
+                  {(reportSections.saran || []).map((item: string, index: number) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          )}
+
+                    {/* Action buttons — wrap on mobile */}
           <div className="flex flex-wrap gap-2 md:gap-3">
             <button
               onClick={regenerate}

@@ -586,6 +586,7 @@ app.post("/api/search", async (req, res) => {
 // PERANGKUMAN BERITA MENGGUNAKAN GEMINI AI
 // ========================================
 
+
 app.post("/api/summarize", async (req, res) => {
   try {
     const { articles } = req.body;
@@ -596,15 +597,6 @@ app.post("/api/summarize", async (req, res) => {
         message: "Pilih minimal satu berita untuk dirangkum."
       });
     }
-
-    const articleText = articles.map((article, index) => `
-Artikel ${index + 1}
-Judul: ${article.judul || article.title || ""}
-Sumber: ${article.sumber || article.source || ""}
-Tanggal: ${article.tanggal || article.published_at || ""}
-Isi berita:
-${article.konten || article.content || ""}
-`).join("\n\n");
 
     const hasContent = articles.some(article =>
       (article.konten || article.content || "").trim().length > 0
@@ -617,32 +609,66 @@ ${article.konten || article.content || ""}
       });
     }
 
+    const articleText = articles.map((article, index) => `
+Artikel ${index + 1}
+Judul: ${article.judul || article.title || ""}
+Sumber: ${article.sumber || article.source || ""}
+Tanggal: ${article.tanggal || article.published_at || ""}
+URL: ${article.url || ""}
+Isi berita:
+${article.konten || article.content || ""}
+`).join("\n\n");
+
     const prompt = `
-Kamu adalah asisten analisis berita pada sistem DINHAS
+Kamu adalah asisten perangkuman berita DINHAS
 (Digital Intelligence News & Analysis System).
 
-Tugasmu adalah merangkum beberapa artikel berita berikut
-menjadi satu ringkasan informasi yang objektif dan faktual.
+Tugasmu mengolah berita terpilih menjadi bahan laporan monitoring
+berita digital untuk mengisi SLIDE PERTAMA laporan.
 
-ATURAN:
+Gunakan bahasa Indonesia formal, objektif, jelas, dan tidak bertele-tele.
+
+ATURAN WAJIB:
 1. Gunakan hanya informasi dari artikel yang diberikan.
-2. Jangan menambahkan fakta atau asumsi sendiri.
-3. Gabungkan informasi yang membahas kejadian yang sama.
+2. Jangan menambahkan fakta, angka, tanggal, lokasi, atau kejadian sendiri.
+3. Gabungkan informasi yang membahas isu yang sama.
 4. Hindari pengulangan informasi.
-5. Gunakan bahasa Indonesia formal dan mudah dipahami.
-6. Jika informasi antarartikel berbeda, jangan menyatukannya
-   sebagai fakta yang sudah pasti.
-7. Buat 2-4 paragraf ringkasan.
-8. Buat 3-7 poin informasi utama.
-9. Jika isi berita tidak cukup, sampaikan keterbatasannya.
+5. Bedakan fakta, dugaan, dan informasi yang belum diketahui.
+6. Jangan membuat kronologi jika urutan waktunya tidak didukung data.
+7. Dampak nasional dan Jawa Tengah hanya boleh diisi jika didukung artikel.
+8. Jika tidak ada informasi yang cukup, tuliskan bahwa informasi belum tersedia.
+9. Saran harus relevan dengan temuan berita dan tidak mengarang fakta.
+10. Link pemberitaan harus menggunakan URL dari data artikel, jangan membuat URL sendiri.
+11. Jangan menyimpulkan bahwa suatu isu berdampak di Jawa Tengah hanya karena beritanya berasal dari media nasional.
+12. Jangan menganggap semua artikel membahas kejadian yang sama jika konteksnya berbeda.
+
+HASIL YANG HARUS DIBUAT:
+
+- summary: ringkasan umum dalam 2-4 paragraf.
+- keyPoints: 3-7 informasi utama.
+- isuBerkembang: perkembangan isu berdasarkan kumpulan berita.
+- analisa: analisis fakta, konteks, dan informasi yang ditemukan.
+- dampakNasional: dampak terhadap tingkat nasional jika didukung berita.
+- dampakJawaTengah: dampak terhadap Jawa Tengah jika didukung berita.
+- kesimpulan: kesimpulan utama dari pemberitaan.
+- saran: rekomendasi berdasarkan temuan berita.
 
 FORMAT OUTPUT WAJIB JSON:
 {
-  "summary": "Ringkasan informasi dalam beberapa paragraf.",
+  "summary": "Ringkasan umum berita dalam beberapa paragraf.",
   "keyPoints": [
     "Informasi utama pertama",
     "Informasi utama kedua",
     "Informasi utama ketiga"
+  ],
+  "isuBerkembang": "Uraian perkembangan isu.",
+  "analisa": "Analisis berdasarkan fakta dalam berita.",
+  "dampakNasional": "Dampak nasional berdasarkan informasi yang tersedia.",
+  "dampakJawaTengah": "Dampak terhadap Jawa Tengah berdasarkan informasi yang tersedia.",
+  "kesimpulan": "Kesimpulan utama pemberitaan.",
+  "saran": [
+    "Saran pertama",
+    "Saran kedua"
   ]
 }
 
@@ -653,26 +679,34 @@ ${articleText}
     const startTime = Date.now();
 
     console.log("=== PROSES PERANGKUMAN DIMULAI ===");
-    console.log("Panjang prompt:", prompt.length, "karakter");
+    console.log("Jumlah artikel:", articles.length);
 
     const aiResponse = await generateWithFallback(prompt);
 
     console.log("AI yang digunakan:", aiResponse.provider);
 
-    console.log(
-      "Waktu respons AI:",
-      ((Date.now() - startTime) / 1000).toFixed(2),
-      "detik"
-    );
-
     const result = JSON.parse(aiResponse.text);
 
     if (
       typeof result.summary !== "string" ||
-      !Array.isArray(result.keyPoints)
+      !Array.isArray(result.keyPoints) ||
+      typeof result.isuBerkembang !== "string" ||
+      typeof result.analisa !== "string" ||
+      typeof result.dampakNasional !== "string" ||
+      typeof result.dampakJawaTengah !== "string" ||
+      typeof result.kesimpulan !== "string" ||
+      !Array.isArray(result.saran)
     ) {
-      throw new Error("Format hasil AI tidak sesuai.");
+      throw new Error("Format hasil Perangkuman AI tidak sesuai.");
     }
+
+    // Link pemberitaan diambil langsung dari artikel terpilih
+    const sources = articles.map(article => ({
+      judul: article.judul || article.title || "",
+      sumber: article.sumber || article.source || "",
+      tanggal: article.tanggal || article.published_at || "",
+      url: article.url || ""
+    }));
 
     console.log(
       "Total waktu perangkuman:",
@@ -685,7 +719,16 @@ ${articleText}
       message: `Berita berhasil dirangkum menggunakan ${aiResponse.provider} AI.`,
       data: {
         summary: result.summary,
-        keyPoints: result.keyPoints
+        keyPoints: result.keyPoints,
+        reportSections: {
+          isuBerkembang: result.isuBerkembang,
+          analisa: result.analisa,
+          sources,
+          dampakNasional: result.dampakNasional,
+          dampakJawaTengah: result.dampakJawaTengah,
+          kesimpulan: result.kesimpulan,
+          saran: result.saran
+        }
       }
     });
 

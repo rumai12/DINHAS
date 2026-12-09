@@ -11,6 +11,21 @@ import { useNavigate } from "react-router-dom";
 const NAVY = "#0D1B2E";
 const GOLD = "#C9A53E";
 
+function getReportSections() {
+  try {
+    const savedData = sessionStorage.getItem("dinhas_insight_input");
+
+    if (!savedData) return null;
+
+    const parsedData = JSON.parse(savedData);
+
+    return parsedData.reportSections || null;
+  } catch (error) {
+    console.error("Gagal mengambil data laporan:", error);
+    return null;
+  }
+}
+
 const timelineData = [
   { tanggal: "13 Sep", berita: 2 }, { tanggal: "14 Sep", berita: 3 },
   { tanggal: "15 Sep", berita: 5 }, { tanggal: "16 Sep", berita: 8 },
@@ -91,28 +106,155 @@ const slides = [
   ),
   },
   {
-    label: "Ringkasan Informasi",
-    render: () => (
+  label: "Analisis",
+  render: () => {
+    const data = getReportSections();
+
+    return (
       <SlideContainer>
-        <SlideHeader title="Ringkasan Informasi" sub="Executive Summary" />
-        <div className="flex-1 px-5 md:px-8 pb-5 overflow-hidden">
-          <p className="text-xs leading-relaxed text-white opacity-80 line-clamp-4 mb-3">{summaryText.split("\n\n")[0]}</p>
-          <div className="grid grid-cols-3 gap-2 md:gap-3">
-            {[
-              { label: "Total Berita", value: newsData.length },
-              { label: "Berita Relevan", value: relevan.length },
-              { label: "Sumber Media", value: 6 },
-            ].map(item => (
-              <div key={item.label} className="rounded-lg p-2 md:p-3 text-center" style={{ backgroundColor: "rgba(255,255,255,0.08)" }}>
-                <p className="text-xl md:text-2xl font-bold text-white" style={{ fontFamily: "DM Sans, sans-serif" }}>{item.value}</p>
-                <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.5)" }}>{item.label}</p>
-              </div>
-            ))}
-          </div>
+        <div className="pl-10 md:pl-12 pr-5 md:pr-8 pt-19 pb-4">
+          <h2
+            className="text-white font-bold uppercase"
+            style={{
+              fontFamily: "'Bebas Neue', sans-serif",
+              fontSize: "44px",
+              fontWeight: "bold",
+              lineHeight: 1,
+            }}
+          >
+            ANALISIS
+          </h2>
+        </div>
+
+        <div
+          className="flex-1 px-5 md:px-8 pt-55 pb-8 overflow-y-auto space-y-3"
+          style={{ fontFamily: "Arial", fontSize: "19px", color: "#000000" }}
+        >
+          {data ? (
+            <>
+              <section>
+                <h3 className="text-black mb-1">
+                  ISU YANG BERKEMBANG
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-black">
+                  {(Array.isArray(data.isuBerkembang)
+                    ? data.isuBerkembang
+                    : data.isuBerkembang?.split("\n").filter(Boolean) || []
+                  ).map((item: string, i: number) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ol>
+              </section>
+
+              <section>
+                <h3 className="text-black mb-1">
+                  ANALISA
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-black">
+                  {(Array.isArray(data.analisa)
+                    ? data.analisa
+                    : data.analisa?.split("\n").filter(Boolean) || []
+                  ).map((item: string, i: number) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ol>
+              </section>
+
+              <section>
+                <h3 className="font-normal text-black mb-1">
+                  LINK PEMBERITAAN
+                </h3>
+                <ol className="list-decimal pl-4 space-y-1">
+                  {(data.sources || []).map((source: any, i: number) => {
+                    const url =
+                      source.url?.match(/\((https?:\/\/[^)]+)\)/)?.[1] ||
+                      source.url;
+
+                    return (
+                     <li key={i} className="text-black break-words">
+                        {source.judul} — {source.sumber}
+                        {url && (
+                          <a
+                            href={url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="block underline break-all text-black"
+                          >
+                            {url}
+                          </a>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+
+              <section>
+                <h3 className="text-black mb-1">
+                  DAMPAK NASIONAL
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-black">
+                  {(Array.isArray(data.dampakNasional)
+                    ? data.dampakNasional
+                    : data.dampakNasional?.split("\n").filter(Boolean) || []
+                  ).map((item: string, i: number) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ol>
+              </section>
+
+              <section>
+                <h3 className="text-black mb-1">
+                  DAMPAK JAWA TENGAH
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-black">
+                  {(Array.isArray(data.dampakJawaTengah)
+                    ? data.dampakJawaTengah
+                    : data.dampakJawaTengah?.split("\n").filter(Boolean) || []
+                  ).map((item: string, i: number) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ol>
+              </section>
+
+              <section>
+                <h3 className="text-black mb-1">
+                  KESIMPULAN
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-black">
+                  {(Array.isArray(data.kesimpulan)
+                    ? data.kesimpulan
+                    : data.kesimpulan?.split("\n").filter(Boolean) || []
+                  ).map((item: string, i: number) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ol>
+              </section>
+
+              <section>
+                <h3 className="text-black mb-1">
+                  SARAN
+                </h3>
+                <ol className="list-decimal pl-5 space-y-2 text-black">
+                  {(Array.isArray(data.saran)
+                    ? data.saran
+                    : data.saran?.split("\n").filter(Boolean) || []
+                  ).map((item: string, i: number) => (
+                    <li key={i}>{item}</li>
+                  ))}
+                </ol>
+              </section>
+            </>
+          ) : (
+            <p className="text-xs text-white opacity-70">
+              Belum ada hasil perangkuman. Silakan lakukan perangkuman terlebih dahulu.
+            </p>
+          )}
         </div>
       </SlideContainer>
-    ),
+    );
   },
+},
   {
     label: "Statistik Berita",
     render: () => (
@@ -286,19 +428,30 @@ const slides = [
         <div className="flex-1 flex flex-col justify-center px-8 md:px-12">
           <div className="w-10 h-0.5 mb-4" style={{ backgroundColor: GOLD }} />
           <h2 className="text-lg md:text-xl font-bold text-white mb-4" style={{ fontFamily: "DM Sans, sans-serif" }}>Kesimpulan</h2>
-          <ul className="space-y-2.5">
-            {[
-              "Kebakaran PT Anisa Jaya Utama adalah isu prioritas dengan dampak sosial-ekonomi yang luas.",
-              "Respons pemerintah daerah yang cepat berhasil meredam eskalasi sentimen negatif.",
-              "Investigasi forensik dan status karyawan terdampak membutuhkan pemantauan berkelanjutan.",
-              "Monitoring lanjutan disarankan dalam 7–14 hari ke depan.",
-            ].map((p, i) => (
-              <li key={i} className="flex items-start gap-3">
-                <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ backgroundColor: GOLD }} />
-                <p className="text-xs leading-snug text-white opacity-80">{p}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-3">
+            <p className="text-xs leading-relaxed text-white opacity-80">
+              {getReportSections()?.kesimpulan ||
+                "Belum ada data kesimpulan. Silakan lakukan perangkuman terlebih dahulu."}
+            </p>
+
+            {getReportSections()?.saran?.length > 0 && (
+              <div>
+                <h3 className="text-xs font-semibold text-white mb-2">
+                  Saran
+                </h3>
+                <ul className="space-y-2">
+                  {getReportSections().saran.map((item: string, i: number) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span style={{ color: GOLD }}>•</span>
+                      <p className="text-xs leading-snug text-white opacity-80">
+                        {item}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>   
         </div>
       </SlideContainer>
     ),
@@ -307,6 +460,8 @@ const slides = [
 
 export default function LaporanPreview() {
   const navigate = useNavigate();
+  const reportSections = getReportSections();
+
   const [current, setCurrent] = useState(0);
   const [showThumbs, setShowThumbs] = useState(false);
 
