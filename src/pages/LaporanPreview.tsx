@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import pptxgen from "pptxgenjs";
+import { toPng } from "html-to-image";
 import Layout from "../components/Layout";
 import { newsData, sentimentData, topicData, summaryText, keyInsights } from "../data/mockData";
 import {
@@ -531,8 +533,66 @@ export default function LaporanPreview() {
   const [current, setCurrent] = useState(0);
   const [showThumbs, setShowThumbs] = useState(false);
 
+  const [downloading, setDownloading] = useState(false);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+
   const searchKeyword = sessionStorage.getItem("dinhas_search_keyword") || "Laporan";
   const fileName = `DINHAS_Report_${searchKeyword.replace(/[^a-zA-Z0-9_-]/g, "_")}.pptx`;
+
+  const handleDownload = async () => {
+  try {
+    setDownloading(true);
+
+    const pptx = new pptxgen();
+    pptx.defineLayout({
+      name: "DINHAS_PORTRAIT",
+      width: 7.5,
+      height: 13.333,
+    });
+    pptx.layout = "DINHAS_PORTRAIT";
+    pptx.author = "DINHAS";
+    pptx.subject = "Laporan Monitoring Berita";
+    pptx.title = "Laporan Monitoring Berita";
+
+    await document.fonts.ready;
+
+    for (let i = 0; i < slideRefs.current.length; i++) {
+      const element = slideRefs.current[i];
+
+      if (!element) {
+        throw new Error(`Slide ${i + 1} belum siap.`);
+      }
+
+      const images = Array.from(element.querySelectorAll("img"));
+      await Promise.all(
+        images.map((img) => img.decode().catch(() => undefined))
+      );
+
+      const imageData = await toPng(element, {
+        width: 1080,
+        height: 1920,
+        pixelRatio: 1,
+        cacheBust: true,
+      });
+
+      const slide = pptx.addSlide();
+      slide.addImage({
+        data: imageData,
+        x: 0,
+        y: 0,
+        w: 7.5,
+        h: 13.333,
+      });
+    }
+
+    await pptx.writeFile({ fileName });
+  } catch (error) {
+    console.error("Gagal membuat PowerPoint:", error);
+    alert("Gagal mengunduh PowerPoint. Periksa Console untuk detail error.");
+  } finally {
+    setDownloading(false);
+  }
+};
 
   return (
     <Layout
@@ -569,7 +629,7 @@ export default function LaporanPreview() {
         )}
       </div>
 
-      <div className="flex gap-4 md:gap-5">
+      <div className="flex gap-4 md:gap-5 -mt-6">
         {/* Desktop thumbnails */}
         <div className="hidden md:block w-44 flex-shrink-0">
           <p className="text-xs font-semibold uppercase tracking-wider mb-3 px-1" style={{ color: "#94A3B8", fontFamily: "JetBrains Mono, monospace" }}>
@@ -597,14 +657,37 @@ export default function LaporanPreview() {
         </div>
 
         {/* Main preview */}
-        <div className="flex-1 min-w-0 flex flex-col items-center">
+        <div className="flex-1 min-w-0">
+          <div className="w-full max-w-[550px] mx-auto">
+            {slides[current].render()}
+          </div>
+
+          {/* Area khusus untuk ekspor PowerPoint */}
           <div
-            className="w-full mx-auto"
             style={{
-              maxWidth: "min(100%, calc((100dvh - 240px) * 9 / 16))",
+              position: "fixed",
+              left: "-12000px",
+              top: 0,
+              width: "1080px",
+              zIndex: -1,
+              pointerEvents: "none",
             }}
           >
-            {slides[current].render()}
+            {slides.map((slide, index) => (
+              <div
+                key={index}
+                ref={(element) => {
+                  slideRefs.current[index] = element;
+                }}
+                style={{
+                  width: "1080px",
+                  height: "1920px",
+                  overflow: "hidden",
+                }}
+              >
+                {slide.render()}
+              </div>
+            ))}
           </div>
 
           {/* Slide nav controls */}
@@ -641,12 +724,14 @@ export default function LaporanPreview() {
             </div>
 
             <button
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium"
-              style={{ backgroundColor: NAVY }}
-            >
-              <Download size={14} />
-              <span className="hidden sm:inline">Download</span> PowerPoint
-            </button>
+            onClick={handleDownload}
+            disabled={downloading}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium disabled:opacity-60"
+            style={{ backgroundColor: NAVY }}
+          >
+            <Download size={14} />
+            {downloading ? "Membuat PowerPoint..." : "Download PowerPoint"}
+          </button>
           </div>
         </div>
       </div>
