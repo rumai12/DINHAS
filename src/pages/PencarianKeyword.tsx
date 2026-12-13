@@ -66,6 +66,8 @@ export default function PencarianKeyword() {
       JSON.stringify(data)
     );
 
+    sessionStorage.setItem("dinhas_search_keyword", keyword.trim());
+
     setSteps(
       processSteps.map(label => ({
         label,

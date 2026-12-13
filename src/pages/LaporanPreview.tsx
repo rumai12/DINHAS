@@ -75,6 +75,22 @@ function SlideHeader({ title, sub }: { title: string; sub?: string }) {
   );
 }
 
+function SlideThumbnail({ render }: { render: () => React.ReactNode }) {
+  return (
+    <div
+      className="relative w-full overflow-hidden"
+      style={{ aspectRatio: "9 / 16", backgroundColor: "#F8FAFC" }}
+    >
+      <div
+        className="absolute top-0 left-0 w-[400%] origin-top-left pointer-events-none"
+        style={{ transform: "scale(0.25)" }}
+      >
+        {render()}
+      </div>
+    </div>
+  );
+}
+
 const slides = [
 {
   label: "Judul Isu",
@@ -218,8 +234,15 @@ const slides = [
               </section>
 
               <section>
-                <h3 className="text-black mb-1">
-                  KESIMPULAN
+                <h3
+                  className="text-white mb-2"
+                  style={{
+                    fontFamily: "'Bebas Neue', sans-serif",
+                    fontSize: "40px",
+                    fontWeight: "bold",
+                  }}
+                >
+                  KESIMPULAN TREND
                 </h3>
                 <ol className="list-decimal pl-5 space-y-2 text-black">
                   {(Array.isArray(data.kesimpulan)
@@ -255,205 +278,248 @@ const slides = [
     );
   },
 },
-  {
-    label: "Statistik Berita",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Statistik Berita" sub="Distribusi data hasil monitoring" />
-        <div className="flex-1 px-5 md:px-8 pb-5 grid grid-cols-2 gap-3 md:gap-4">
-          <div>
-            <p className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.5)" }}>Proporsi Relevansi</p>
-            <div className="flex h-3 rounded-full overflow-hidden mb-1">
-              <div style={{ width: `${(relevan.length / newsData.length) * 100}%`, backgroundColor: GOLD }} />
-              <div style={{ flex: 1, backgroundColor: "rgba(255,255,255,0.15)" }} />
-            </div>
-            <div className="flex gap-3 text-xs">
-              <span style={{ color: GOLD }}>Relevan: {relevan.length}</span>
-              <span style={{ color: "rgba(255,255,255,0.4)" }}>Tidak: {newsData.length - relevan.length}</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { label: "Positif", value: newsData.filter(n => n.sentimen === "Positif").length, color: "#22C55E" },
-              { label: "Netral", value: newsData.filter(n => n.sentimen === "Netral").length, color: "#94A3B8" },
-              { label: "Negatif", value: newsData.filter(n => n.sentimen === "Negatif").length, color: "#EF4444" },
-              { label: "Total", value: newsData.length, color: GOLD },
-            ].map(item => (
-              <div key={item.label} className="rounded p-2 text-center" style={{ backgroundColor: "rgba(255,255,255,0.06)" }}>
-                <p className="text-lg font-bold" style={{ color: item.color, fontFamily: "DM Sans, sans-serif" }}>{item.value}</p>
-                <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>{item.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Analisis Sentimen",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Analisis Sentimen" sub="Distribusi pemberitaan berdasarkan sentimen" />
-        <div className="flex-1 px-5 md:px-8 pb-5 flex items-center gap-4 md:gap-8">
-          <ResponsiveContainer width={120} height={120}>
-            <PieChart>
-              <Pie data={sentimentData} innerRadius={30} outerRadius={55} paddingAngle={3} dataKey="value">
-                {sentimentData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-              </Pie>
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="flex-1 space-y-2.5">
-            {sentimentData.map(s => (
-              <div key={s.name} className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: s.color }} />
-                <span className="text-xs text-white flex-1">{s.name}</span>
-                <div className="flex-1">
-                  <div className="h-2 rounded-full" style={{ backgroundColor: "rgba(255,255,255,0.1)" }}>
-                    <div className="h-2 rounded-full" style={{ width: `${s.value}%`, backgroundColor: s.color }} />
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-white w-8 text-right">{s.value}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Klasifikasi Topik/Isu",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Klasifikasi Topik/Isu" sub="Pengelompokan berita berdasarkan topik" />
-        <div className="flex-1 px-5 md:px-8 pb-4">
-          <div className="space-y-2">
-            {topicData.map(t => (
-              <div key={t.topik} className="flex items-center gap-3">
-                <span className="text-xs text-white w-36 truncate flex-shrink-0">{t.topik}</span>
-                <div className="flex-1 h-5 rounded overflow-hidden" style={{ backgroundColor: "rgba(255,255,255,0.1)" }}>
-                  <div className="h-full rounded flex items-center px-2" style={{ width: `${(t.jumlah / 24) * 100}%`, backgroundColor: GOLD }}>
-                    <span className="text-xs font-bold text-white">{t.jumlah}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Perkembangan Isu",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Perkembangan Isu" sub="Volume pemberitaan dari waktu ke waktu" />
-        <div className="flex-1 px-2 pb-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={timelineData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" />
-              <XAxis dataKey="tanggal" tick={{ fontSize: 9, fill: "rgba(255,255,255,0.5)" }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 9, fill: "rgba(255,255,255,0.5)" }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ backgroundColor: "#1E3452", border: "none", color: "white", fontSize: "11px" }} />
-              <Line type="monotone" dataKey="berita" stroke={GOLD} strokeWidth={2.5} dot={{ fill: GOLD, r: 3 }} name="Berita" />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Sumber Media",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Sumber Media" sub="Platform yang menjadi sumber pemberitaan" />
-        <div className="flex-1 px-2 pb-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={platformData} barSize={24}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.1)" vertical={false} />
-              <XAxis dataKey="platform" tick={{ fontSize: 9, fill: "rgba(255,255,255,0.5)" }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 9, fill: "rgba(255,255,255,0.5)" }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ backgroundColor: "#1E3452", border: "none", color: "white", fontSize: "11px" }} />
-              <Bar dataKey="count" fill={GOLD} radius={[3, 3, 0, 0]} name="Berita" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Berita Relevan",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Berita Relevan" sub={`${relevan.length} berita terfilter`} />
-        <div className="flex-1 px-5 md:px-8 pb-4 overflow-hidden">
-          <div className="space-y-2">
-            {relevan.slice(0, 5).map((n, i) => (
-              <div key={n.id} className="flex items-start gap-2 py-1.5 border-b" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-                <span className="text-xs font-bold flex-shrink-0" style={{ color: GOLD, fontFamily: "JetBrains Mono, monospace" }}>
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <p className="text-xs text-white flex-1 line-clamp-1">{n.judul}</p>
-                <span className="text-xs flex-shrink-0 hidden sm:block" style={{ color: "rgba(255,255,255,0.4)" }}>{n.sumber}</span>
-              </div>
-            ))}
-            <p className="text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>+ {relevan.length - 5} berita lainnya di lampiran</p>
-          </div>
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Insight",
-    render: () => (
-      <SlideContainer>
-        <SlideHeader title="Insight & Temuan" sub="Key findings dari analisis AI" />
-        <div className="flex-1 px-5 md:px-8 pb-5 grid grid-cols-2 gap-2 md:gap-3 overflow-hidden">
-          {keyInsights.slice(0, 4).map(insight => (
-            <div key={insight.judul} className="rounded-lg p-2 md:p-3" style={{ backgroundColor: "rgba(255,255,255,0.07)" }}>
-              <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-base">{insight.icon}</span>
-                <p className="text-xs font-semibold text-white">{insight.judul}</p>
-              </div>
-              <p className="text-xs leading-snug line-clamp-2" style={{ color: "rgba(255,255,255,0.6)" }}>{insight.isi}</p>
-            </div>
-          ))}
-        </div>
-      </SlideContainer>
-    ),
-  },
-  {
-    label: "Kesimpulan",
-    render: () => (
-      <SlideContainer>
-        <div className="flex-1 flex flex-col justify-center px-8 md:px-12">
-          <div className="w-10 h-0.5 mb-4" style={{ backgroundColor: GOLD }} />
-          <h2 className="text-lg md:text-xl font-bold text-white mb-4" style={{ fontFamily: "DM Sans, sans-serif" }}>Kesimpulan</h2>
-          <div className="space-y-3">
-            <p className="text-xs leading-relaxed text-white opacity-80">
-              {getReportSections()?.kesimpulan ||
-                "Belum ada data kesimpulan. Silakan lakukan perangkuman terlebih dahulu."}
-            </p>
+  
+{
+  label: "Statistik Berita",
+  render: () => {
+    let articles: any[] = [];
+    let insightResult: any = null;
 
-            {getReportSections()?.saran?.length > 0 && (
-              <div>
-                <h3 className="text-xs font-semibold text-white mb-2">
-                  Saran
-                </h3>
-                <ul className="space-y-2">
-                  {getReportSections().saran.map((item: string, i: number) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span style={{ color: GOLD }}>•</span>
-                      <p className="text-xs leading-snug text-white opacity-80">
-                        {item}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
+    try {
+      const savedInput = sessionStorage.getItem("dinhas_insight_input");
+      const savedInsight = sessionStorage.getItem("dinhas_insight_result");
+
+      if (savedInput) {
+        const parsedInput = JSON.parse(savedInput);
+        articles = parsedInput.articles || [];
+      }
+
+      if (savedInsight) {
+        insightResult = JSON.parse(savedInsight);
+      }
+    } catch (error) {
+      console.error("Gagal mengambil data Insight:", error);
+    }
+
+    const firstArticle = articles[0];
+
+    const sentimentCount = insightResult?.sentimentDistribution || {
+      positive: null,
+      neutral: null,
+      negative: null,
+    };
+
+    const virality = insightResult?.virality;
+    const trendConclusions = Array.isArray(insightResult?.trendConclusions)
+      ? insightResult.trendConclusions
+      : [];
+
+    const developments = Array.isArray(insightResult?.developments)
+      ? insightResult.developments
+      : [];
+
+    const totalMentions =
+      insightResult?.totalMentions ??
+      new Set(
+        articles
+          .filter((article) => article.url)
+          .map((article) => article.url)
+      ).size;
+
+    const viralStatus =
+      totalMentions >= 100
+        ? "Tinggi"
+        : totalMentions >= 30
+          ? "Sedang"
+          : "Rendah";
+
+    const platformCounts = articles.reduce(
+      (counts: Record<string, number>, article: any) => {
+        const platform = article.platform || "Tidak diketahui";
+        counts[platform] = (counts[platform] || 0) + 1;
+        return counts;
+      },
+      {}
+    );
+
+    return (
+      <SlideContainer>
+        <div className="px-5 md:px-8 pt-8 pb-3">
+          <h2
+            className="font-bold text-white mt-6 w-[55%] leading-tight break-words"
+            style={{
+              fontFamily: "'Bebas Neue', sans-serif",
+              fontSize: "22px",
+              fontWeight: "bold",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {firstArticle?.judul || "Judul isu belum tersedia"}
+          </h2>
+        </div>
+
+        <div className="flex-1 px-5 md:px-8 pb-8 pt-3 overflow-y-auto space-y-5">
+
+        {/* AREA KOSONG UNTUK STATISTIK */}
+        <div className="h-[180px]" />
+
+        
+          {/* TINGKAT VIRALITAS */}
+          <section>
+            <h3
+              className="text-black mb-1"
+              style={{
+                fontFamily: "'Bebas Neue', sans-serif",
+                fontSize: "30px",
+                fontWeight: "bold",
+              }}
+            >
+              TINGKAT VIRALITAS
+            </h3>
+
+            <ul className="list-disc pl-5 text-black text-sm leading-relaxed space-y-1">
+              
+            <div className="text-black text-sm leading-relaxed space-y-1">
+              <p>
+                <b>Status Viralitas:</b> {viralStatus}
+              </p>
+
+              <p>
+                <b>Total Sebutan:</b>{" "}
+                {Number(totalMentions).toLocaleString("id-ID")} mentions.
+              </p>
+
+              <p>
+                <b>Tren Percakapan:</b>{" "}
+                {trendConclusions.length > 0
+                  ? trendConclusions.join(" ")
+                  : developments.length > 0
+                    ? developments
+                        .map((item: any) => `${item.date}: ${item.event}`)
+                        .join(" ")
+                    : "Data tren percakapan belum tersedia."}
+              </p>
+
+              <p>
+                <b>Jangkauan Media:</b>{" "}
+                {virality?.reach != null
+                  ? Number(virality.reach).toLocaleString("id-ID")
+                  : "Data jangkauan belum tersedia."}
+              </p>
+
+              <p>
+                <b>Distribusi Platform:</b>{" "}
+                {Object.entries(platformCounts).length > 0
+                  ? Object.entries(platformCounts)
+                      .map(([platform, count]) => `${platform}: ${count} berita`)
+                      .join(", ")
+                  : "Data distribusi platform belum tersedia."}
+              </p>
+            </div>
+
+
+            </ul>
+          </section>
+
+          {/* SENTIMEN */}
+          <section>
+            <h3
+              className="text-black mb-2"
+              style={{
+                fontFamily: "'Bebas Neue', sans-serif",
+                fontSize: "30px",
+                fontWeight: "bold",
+              }}
+            >
+              SENTIMEN
+            </h3>
+
+            {sentimentCount.positive != null ||
+            sentimentCount.neutral != null ||
+            sentimentCount.negative != null ? (
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: "Positif", value: sentimentCount.positive, color: "#22C55E" },
+                  { label: "Netral", value: sentimentCount.neutral, color: "#94A3B8" },
+                  { label: "Negatif", value: sentimentCount.negative, color: "#EF4444" },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg p-3 text-center"
+                    style={{ backgroundColor: "rgba(255,255,255,0.08)" }}
+                  >
+                    <p className="text-xl font-bold" style={{ color: item.color }}>
+                      {item.value ?? 0}
+                    </p>
+                    <p className="text-xs text-black opacity-70">{item.label}</p>
+                  </div>
+                ))}
               </div>
+            ) : (
+              <p className="text-xs text-black opacity-70">
+                Data sentimen belum tersedia.
+              </p>
             )}
-          </div>   
+          </section>
+
+          {/* KESIMPULAN TREN */}
+          <section>
+            <h3
+              className="text-black mb-2"
+              style={{
+                fontFamily: "'Bebas Neue', sans-serif",
+                fontSize: "30px",
+                fontWeight: "bold",
+              }}
+            >
+              KESIMPULAN TREN
+            </h3>
+
+            {trendConclusions.length > 0 ? (
+              <ul className="list-disc pl-5 space-y-2 text-xs text-black">
+                {trendConclusions.map((item: string, index: number) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-black opacity-70">
+                Kesimpulan tren belum tersedia.
+              </p>
+            )}
+          </section>
+
         </div>
       </SlideContainer>
+    );
+  },
+},
+  {
+    label: "Penutup",
+    render: () => (
+      <div
+        className="w-full relative overflow-hidden"
+        style={{ aspectRatio: "9/16" }}
+      >
+        <img
+          src="/images/lastpage.png"
+          alt="Halaman Penutup Laporan"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+
+        <div className="absolute left-[22%] top-[49%]">
+          <h1
+            className="font-bold uppercase text-black text-3xl md:text-5xl"
+            style={{ fontFamily: "'Antonio', sans-serif" }}
+          >
+            {new Date().toLocaleDateString("id-ID", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            }).toUpperCase()}
+          </h1>
+        </div>
+      </div>
     ),
   },
 ];
@@ -465,8 +531,14 @@ export default function LaporanPreview() {
   const [current, setCurrent] = useState(0);
   const [showThumbs, setShowThumbs] = useState(false);
 
+  const searchKeyword = sessionStorage.getItem("dinhas_search_keyword") || "Laporan";
+  const fileName = `DINHAS_Report_${searchKeyword.replace(/[^a-zA-Z0-9_-]/g, "_")}.pptx`;
+
   return (
-    <Layout title="Preview Laporan PowerPoint" subtitle="DINHAS_Report_Kebakaran_Anisa_Jaya_2026.pptx · 10 Slides">
+    <Layout
+      title="Preview Laporan PowerPoint"
+      subtitle={`${fileName} · ${slides.length} Slides`}
+    >
       {/* Mobile slide picker */}
       <div className="md:hidden mb-3">
         <button
@@ -486,9 +558,8 @@ export default function LaporanPreview() {
                 className="rounded-lg overflow-hidden border-2 text-left"
                 style={{ borderColor: current === i ? GOLD : "#E2E8F0" }}
               >
-                <div className="aspect-video flex items-end p-1.5" style={{ backgroundColor: NAVY }}>
-                  <p className="text-white text-xs truncate leading-tight opacity-70" style={{ fontSize: "8px" }}>{slide.label}</p>
-                </div>
+                <SlideThumbnail render={slide.render} />
+
                 <div className="px-1.5 py-0.5 text-center" style={{ fontSize: "9px", color: current === i ? GOLD : "#64748B" }}>
                   {i + 1}
                 </div>
@@ -512,9 +583,8 @@ export default function LaporanPreview() {
                 className="w-full text-left rounded-lg overflow-hidden border-2 transition-all"
                 style={{ borderColor: current === i ? GOLD : "#E2E8F0" }}
               >
-                <div className="aspect-video flex items-end p-2" style={{ backgroundColor: NAVY }}>
-                  <p className="text-xs text-white opacity-70 truncate leading-tight">{slide.label}</p>
-                </div>
+                <SlideThumbnail render={slide.render} />
+
                 <div
                   className="px-2 py-1 text-xs font-medium"
                   style={{ backgroundColor: current === i ? "rgba(201,165,62,0.1)" : "#F8FAFC", color: current === i ? GOLD : "#64748B", fontFamily: "JetBrains Mono, monospace", fontSize: "10px" }}
@@ -527,8 +597,13 @@ export default function LaporanPreview() {
         </div>
 
         {/* Main preview */}
-        <div className="flex-1 min-w-0">
-          <div className="mb-4 w-full max-w-4xl mx-auto">
+        <div className="flex-1 min-w-0 flex flex-col items-center">
+          <div
+            className="w-full mx-auto"
+            style={{
+              maxWidth: "min(100%, calc((100dvh - 240px) * 9 / 16))",
+            }}
+          >
             {slides[current].render()}
           </div>
 

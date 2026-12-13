@@ -26,10 +26,22 @@ interface Development {
 
 interface InsightData {
   keyInsight: string;
+  totalMentions: number;
   insights: InsightCard[];
   developments: Development[];
   mainFindings: string[];
   attentionPoints: string[];
+  virality: {
+    reach: number | null;
+    interactions: number | null;
+    note: string;
+  };
+  sentimentDistribution: {
+    positive: number | null;
+    neutral: number | null;
+    negative: number | null;
+  };
+  trendConclusions: string[];
 }
 
 export default function Insight() {
@@ -123,11 +135,34 @@ export default function Insight() {
       setGenerating(false);
     }
   };
+  // MEMBACA HASIL INSIGHT YANG SUDAH TERSIMPAN
+useEffect(() => {
+  const savedInsight = sessionStorage.getItem("dinhas_insight_result");
+  const savedInput = sessionStorage.getItem("dinhas_insight_input");
 
-  // OTOMATIS MEMBENTUK INSIGHT SAAT HALAMAN DIBUKA
-  useEffect(() => {
-    handleGenerate();
-  }, []);
+  if (savedInsight) {
+    try {
+      const parsedInsight = JSON.parse(savedInsight);
+      setInsightData(parsedInsight);
+      setGenerated(true);
+
+      if (savedInput) {
+        const parsedInput = JSON.parse(savedInput);
+
+        setSourceMeta({
+          articles: parsedInput.articles?.length || 0,
+          keyPoints: parsedInput.keyPoints?.length || 0,
+        });
+      }
+
+      return;
+    } catch (error) {
+      console.error("Gagal membaca hasil Insight:", error);
+    }
+  }
+
+  handleGenerate();
+}, []);
 
   const handleSave = () => {
     if (!insightData) {
@@ -485,6 +520,136 @@ export default function Insight() {
                 ))}
               </ul>
             </div>
+          </div>
+          
+          {/* STATISTIK BERITA */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 mb-4 md:mb-5">
+
+           
+          {/* TINGKAT VIRALITAS */}
+          <div
+            className="bg-white rounded-xl p-4 border"
+            style={{ borderColor: "#E2E8F0" }}
+          >
+            <h4 className="font-semibold text-sm mb-3" style={{ color: NAVY }}>
+              Tingkat Viralitas
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* TOTAL MENTIONS */}
+              <div className="rounded-lg p-3" style={{ backgroundColor: "#F1F5F9" }}>
+                <p className="text-xs mb-1" style={{ color: "#64748B" }}>
+                  Total Mentions
+                </p>
+                <p className="text-lg font-bold" style={{ color: NAVY }}>
+                  {(insightData.totalMentions ?? 0).toLocaleString("id-ID")}
+                </p>
+              </div>
+
+              {/* JANGKAUAN */}
+              <div className="rounded-lg p-3" style={{ backgroundColor: "#F1F5F9" }}>
+                <p className="text-xs mb-1" style={{ color: "#64748B" }}>
+                  Jangkauan
+                </p>
+                <p className="text-base md:text-lg font-bold break-words" style={{ color: NAVY }}>
+                  {insightData.virality?.reach != null
+                    ? insightData.virality.reach.toLocaleString("id-ID")
+                    : "Belum tersedia"}
+                </p>
+              </div>
+
+              {/* INTERAKSI */}
+              <div className="rounded-lg p-3" style={{ backgroundColor: "#F1F5F9" }}>
+                <p className="text-xs mb-1" style={{ color: "#64748B" }}>
+                  Interaksi
+                </p>
+                <p className="text-base md:text-lg font-bold break-words" style={{ color: NAVY }}>
+                  {insightData.virality?.interactions != null
+                    ? insightData.virality.interactions.toLocaleString("id-ID")
+                    : "Belum tersedia"}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs mt-3" style={{ color: "#64748B" }}>
+              {insightData.virality?.note || "Data jangkauan dan interaksi belum tersedia."}
+            </p>
+          </div>
+
+
+            {/* SENTIMEN */}
+            <div
+              className="bg-white rounded-xl p-4 border"
+              style={{ borderColor: "#E2E8F0" }}
+            >
+              <h4 className="font-semibold text-sm mb-3" style={{ color: NAVY }}>
+                Distribusi Sentimen
+              </h4>
+
+              {[
+                {
+                  label: "Positif",
+                  value: insightData.sentimentDistribution?.positive,
+                  color: "#16A34A",
+                },
+                {
+                  label: "Netral",
+                  value: insightData.sentimentDistribution?.neutral,
+                  color: "#64748B",
+                },
+                {
+                  label: "Negatif",
+                  value: insightData.sentimentDistribution?.negative,
+                  color: "#DC2626",
+                },
+              ].map((item) => (
+                <div key={item.label} className="flex justify-between items-center mb-3">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="text-sm" style={{ color: "#475569" }}>
+                      {item.label}
+                    </span>
+                  </div>
+
+                  <span className="text-sm font-semibold" style={{ color: NAVY }}>
+                    {item.value != null ? `${item.value} berita` : "Belum tersedia"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* KESIMPULAN TREN */}
+          <div
+            className="bg-white rounded-xl p-4 border mb-4 md:mb-5"
+            style={{ borderColor: "#E2E8F0" }}
+          >
+            <h4 className="font-semibold text-sm mb-3" style={{ color: NAVY }}>
+              Kesimpulan Tren
+            </h4>
+
+            {insightData.trendConclusions?.length > 0 ? (
+              <ul className="space-y-2.5">
+                {insightData.trendConclusions.map((conclusion, i) => (
+                  <li key={i} className="flex items-start gap-2.5">
+                    <div
+                      className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0"
+                      style={{ backgroundColor: GOLD }}
+                    />
+                    <p className="text-sm leading-snug" style={{ color: "#475569" }}>
+                      {conclusion}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm" style={{ color: "#94A3B8" }}>
+                Kesimpulan tren belum tersedia.
+              </p>
+            )}
           </div>
         </>
       )}

@@ -1052,6 +1052,15 @@ app.post("/api/insight", async (req, res) => {
       });
     }
 
+    // Hitung total berita unik yang dianalisis
+    const uniqueArticles = new Set(
+      articles
+        .filter((article) => article.url)
+        .map((article) => article.url)
+    );
+
+    const totalMentions = uniqueArticles.size;
+
     if (
       !summary ||
       !Array.isArray(keyPoints) ||
@@ -1091,6 +1100,10 @@ ATURAN:
 7. Jangan menganggap sentimen yang belum dianalisis sebagai sentimen positif, netral, atau negatif.
 8. Perkembangan isu harus berdasarkan tanggal dan informasi artikel.
 9. Jangan membuat kronologi jika urutan waktunya tidak dapat dipastikan.
+10. Data viralitas hanya boleh diambil dari informasi jangkauan dan interaksi yang benar-benar tersedia dalam data artikel. Jika tidak tersedia, isi reach dan interactions dengan null.
+11. Distribusi sentimen harus berdasarkan label sentimen yang sudah tersedia pada setiap artikel. Jangan mengarang atau menebak sentimen.
+12. trendConclusions harus berisi kesimpulan tren dalam bentuk poin-poin berdasarkan kumpulan berita, ringkasan, dan perkembangan isu.
+13. Jika data tidak cukup untuk menyimpulkan suatu tren, nyatakan keterbatasannya.
 
 HASIL PERANGKUMAN:
 ${summary}
@@ -1121,6 +1134,19 @@ FORMAT OUTPUT WAJIB JSON:
   ],
   "attentionPoints": [
     "Hal yang perlu diperhatikan."
+  ],
+  "virality": {
+    "reach": null,
+    "interactions": null,
+    "note": "Keterangan ketersediaan data viralitas."
+  },
+  "sentimentDistribution": {
+    "positive": null,
+    "neutral": null,
+    "negative": null
+  },
+  "trendConclusions": [
+    "Kesimpulan tren berdasarkan berita."
   ]
 }
 `;
@@ -1135,13 +1161,46 @@ FORMAT OUTPUT WAJIB JSON:
     console.log("AI yang digunakan:", aiResponse.provider);
 
     const result = JSON.parse(aiResponse.text);
+    // Hitung distribusi sentimen dari label artikel yang tersedia
+    const analyzedArticles = articles.filter((article) =>
+      ["Positif", "Netral", "Negatif"].includes(
+        (article.sentimen || "").trim()
+      )
+    );
+
+    const sentimentDistribution = {
+      positive: analyzedArticles.filter(
+        (article) => article.sentimen.trim() === "Positif"
+      ).length,
+      neutral: analyzedArticles.filter(
+        (article) => article.sentimen.trim() === "Netral"
+      ).length,
+      negative: analyzedArticles.filter(
+        (article) => article.sentimen.trim() === "Negatif"
+      ).length,
+    };
+
+    // Jika belum ada label sentimen, tandai sebagai belum tersedia
+    if (analyzedArticles.length === 0) {
+      sentimentDistribution.positive = null;
+      sentimentDistribution.neutral = null;
+      sentimentDistribution.negative = null;
+    }
+
+    // Gunakan hasil hitungan data artikel, bukan angka dari AI
+    result.sentimentDistribution = sentimentDistribution;
 
     if (
       typeof result.keyInsight !== "string" ||
       !Array.isArray(result.insights) ||
       !Array.isArray(result.developments) ||
       !Array.isArray(result.mainFindings) ||
-      !Array.isArray(result.attentionPoints)
+      !Array.isArray(result.attentionPoints) ||
+      !result.virality ||
+      typeof result.virality !== "object" ||
+      !result.sentimentDistribution ||
+      typeof result.sentimentDistribution !== "object" ||
+      !Array.isArray(result.trendConclusions)
     ) {
       throw new Error("Format hasil Insight AI tidak sesuai.");
     }
@@ -1155,7 +1214,10 @@ FORMAT OUTPUT WAJIB JSON:
     return res.json({
       success: true,
       message: `Insight berhasil dibentuk menggunakan ${aiResponse.provider} AI.`,
-      data: result
+      data: {
+        ...result,
+        totalMentions
+      }
     });
 
   } catch (error) {

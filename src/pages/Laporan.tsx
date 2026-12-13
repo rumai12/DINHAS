@@ -44,6 +44,12 @@ interface Article {
 
 interface InsightData {
   keyInsight?: string;
+  totalMentions?: number;
+  virality?: {
+    reach?: number | null;
+    interactions?: number | null;
+    note?: string;
+  };
   insights?: { judul: string; isi: string }[];
   developments?: { date: string; event: string }[];
   mainFindings?: string[];
@@ -168,7 +174,15 @@ export default function Laporan() {
 
   const relevantCount = relevantArticles.length;
 
-  const sentimentCounts = {
+  const totalMentions =
+    insight?.totalMentions ??
+    new Set(
+      articles
+        .filter((article) => article.url)
+        .map((article) => article.url)
+    ).size;
+
+    const sentimentCounts = {
     Positif: 0,
     Netral: 0,
     Negatif: 0,
@@ -403,14 +417,14 @@ export default function Laporan() {
                   )}
 
                   {section.no === 3 && (
-                    <div className="flex gap-6 text-xs">
+                    <div className="flex flex-wrap gap-6 text-xs">
                       <span>
-                        <b style={{ color: NAVY }}>{articles.length}</b>{" "}
-                        <span style={{ color: "#64748B" }}>total</span>
+                        <b style={{ color: NAVY }}>{totalMentions}</b>{" "}
+                        <span style={{ color: "#64748B" }}>total mentions</span>
                       </span>
                       <span>
                         <b style={{ color: "#1D4ED8" }}>{relevantCount}</b>{" "}
-                        <span style={{ color: "#64748B" }}>relevan</span>
+                        <span style={{ color: "#64748B" }}>berita relevan</span>
                       </span>
                     </div>
                   )}
