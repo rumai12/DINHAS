@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
-import pptxgen from "pptxgenjs";
-import { toPng } from "html-to-image";
+import { exportPowerPoint } from "../utils/exportPowerPoint";
 import Layout from "../components/Layout";
 import { newsData, sentimentData, topicData, summaryText, keyInsights } from "../data/mockData";
 import {
@@ -93,7 +92,7 @@ function SlideThumbnail({ render }: { render: () => React.ReactNode }) {
   );
 }
 
-const slides = [
+export const slides = [
 {
   label: "Judul Isu",
   render: () => (
@@ -109,7 +108,7 @@ const slides = [
 
       <div className="absolute left-[10%] top-[49%]">
         <h1
-          className="font-bold uppercase text-black text-3xl md:text-5xl"
+          className="font-bold uppercase text-black text-3xl md:text-4xl"
           style={{ fontFamily: "'Antonio', sans-serif" }}
         >
           {new Date().toLocaleDateString("id-ID", {
@@ -130,12 +129,12 @@ const slides = [
 
     return (
       <SlideContainer>
-        <div className="pl-10 md:pl-12 pr-5 md:pr-8 pt-19 pb-4">
+        <div className="pl-10 md:pl-12 pr-5 md:pr-8 pt-10 pb-4">
           <h2
             className="text-white font-bold uppercase"
             style={{
               fontFamily: "'Bebas Neue', sans-serif",
-              fontSize: "44px",
+              fontSize: "40px",
               fontWeight: "bold",
               lineHeight: 1,
             }}
@@ -237,12 +236,7 @@ const slides = [
 
               <section>
                 <h3
-                  className="text-white mb-2"
-                  style={{
-                    fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: "40px",
-                    fontWeight: "bold",
-                  }}
+                  className="text-black mb-1"
                 >
                   KESIMPULAN TREND
                 </h3>
@@ -346,12 +340,12 @@ const slides = [
 
     return (
       <SlideContainer>
-        <div className="px-5 md:px-8 pt-8 pb-3">
-          <h2
-            className="font-bold text-white mt-6 w-[55%] leading-tight break-words"
+        <div className="px-5 md:px-8 pt-6 pb-3">
+        <h2
+          className="font-bold text-white mt-2 w-[55%] leading-tight break-words"
             style={{
               fontFamily: "'Bebas Neue', sans-serif",
-              fontSize: "22px",
+              fontSize: "15px",
               fontWeight: "bold",
               overflowWrap: "anywhere",
             }}
@@ -508,9 +502,9 @@ const slides = [
           className="absolute inset-0 w-full h-full object-cover"
         />
 
-        <div className="absolute left-[22%] top-[49%]">
+        <div className="absolute left-[18%] top-[49%]">
           <h1
-            className="font-bold uppercase text-black text-3xl md:text-5xl"
+            className="font-bold uppercase text-black text-3xl md:text-4xl"
             style={{ fontFamily: "'Antonio', sans-serif" }}
           >
             {new Date().toLocaleDateString("id-ID", {
@@ -540,59 +534,17 @@ export default function LaporanPreview() {
   const fileName = `DINHAS_Report_${searchKeyword.replace(/[^a-zA-Z0-9_-]/g, "_")}.pptx`;
 
   const handleDownload = async () => {
-  try {
-    setDownloading(true);
+    try {
+      setDownloading(true);
 
-    const pptx = new pptxgen();
-    pptx.defineLayout({
-      name: "DINHAS_PORTRAIT",
-      width: 7.5,
-      height: 13.333,
-    });
-    pptx.layout = "DINHAS_PORTRAIT";
-    pptx.author = "DINHAS";
-    pptx.subject = "Laporan Monitoring Berita";
-    pptx.title = "Laporan Monitoring Berita";
-
-    await document.fonts.ready;
-
-    for (let i = 0; i < slideRefs.current.length; i++) {
-      const element = slideRefs.current[i];
-
-      if (!element) {
-        throw new Error(`Slide ${i + 1} belum siap.`);
-      }
-
-      const images = Array.from(element.querySelectorAll("img"));
-      await Promise.all(
-        images.map((img) => img.decode().catch(() => undefined))
-      );
-
-      const imageData = await toPng(element, {
-        width: 1080,
-        height: 1920,
-        pixelRatio: 1,
-        cacheBust: true,
-      });
-
-      const slide = pptx.addSlide();
-      slide.addImage({
-        data: imageData,
-        x: 0,
-        y: 0,
-        w: 7.5,
-        h: 13.333,
-      });
+      await exportPowerPoint(slideRefs.current, fileName);
+    } catch (error) {
+      console.error("Gagal membuat PowerPoint:", error);
+      alert("Gagal mengunduh PowerPoint. Periksa Console untuk detail error.");
+    } finally {
+      setDownloading(false);
     }
-
-    await pptx.writeFile({ fileName });
-  } catch (error) {
-    console.error("Gagal membuat PowerPoint:", error);
-    alert("Gagal mengunduh PowerPoint. Periksa Console untuk detail error.");
-  } finally {
-    setDownloading(false);
-  }
-};
+  };
 
   return (
     <Layout
@@ -629,13 +581,13 @@ export default function LaporanPreview() {
         )}
       </div>
 
-      <div className="flex gap-4 md:gap-5 -mt-6">
+      <div className="flex gap-4 md:gap-5 -mt-15 items-stretch">
         {/* Desktop thumbnails */}
-        <div className="hidden md:block w-44 flex-shrink-0">
+        <div className="hidden md:flex md:flex-col w-44 flex-shrink-0 h-[1000px]">
           <p className="text-xs font-semibold uppercase tracking-wider mb-3 px-1" style={{ color: "#94A3B8", fontFamily: "JetBrains Mono, monospace" }}>
             Slide Navigator
           </p>
-          <div className="space-y-2 overflow-y-auto" style={{ maxHeight: "calc(100vh - 160px)" }}>
+         <div className="space-y-2 overflow-y-auto flex-1 min-h-0">
             {slides.map((slide, i) => (
               <button
                 key={i}
@@ -662,7 +614,7 @@ export default function LaporanPreview() {
             {slides[current].render()}
           </div>
 
-          {/* Area khusus untuk ekspor PowerPoint */}
+         {/* Area khusus untuk ekspor PowerPoint */}
           <div
             style={{
               position: "fixed",
@@ -726,7 +678,7 @@ export default function LaporanPreview() {
             <button
             onClick={handleDownload}
             disabled={downloading}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-white text-sm font-medium disabled:opacity-60"
+           className="flex items-center gap-2 mt-6 px-4 py-2 rounded-lg text-white text-sm font-medium disabled:opacity-60"
             style={{ backgroundColor: NAVY }}
           >
             <Download size={14} />

@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../components/Layout";
 import { Search, Calendar, Globe, Clock, CheckCircle, Loader, ChevronRight } from "lucide-react";
-import { searchHistory } from "../data/mockData";
 
 const NAVY = "#0D1B2E";
 const GOLD = "#C9A53E";
@@ -14,12 +13,17 @@ type ProcessStep = { label: string; done: boolean; active: boolean };
 export default function PencarianKeyword() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
-  const [dateFrom, setDateFrom] = useState("2026-09-13");
-  const [dateTo, setDateTo] = useState("2026-09-21");
+  const today = new Date().toLocaleDateString("en-CA");
+
+  const [dateFrom, setDateFrom] = useState(today);
+  const [dateTo, setDateTo] = useState(today);
   const [platform, setPlatform] = useState("Semua Platform");
   const [processing, setProcessing] = useState(false);
   const [steps, setSteps] = useState<ProcessStep[]>([]);
   const [done, setDone] = useState(false);
+  const [searchHistory, setSearchHistory] = useState<any[]>(() => {
+    return JSON.parse(sessionStorage.getItem("dinhas_search_history") || "[]");
+  });
 
   const processSteps = [
     "Mengambil data dari platform",
@@ -67,6 +71,25 @@ export default function PencarianKeyword() {
     );
 
     sessionStorage.setItem("dinhas_search_keyword", keyword.trim());
+
+    const newHistory = {
+    id: Date.now(),
+    keyword: keyword.trim(),
+    tanggal: new Date().toLocaleDateString("id-ID"),
+    jumlah: Array.isArray(data) ? data.length : (data.articles?.length || 0),
+    status: "Selesai",
+  };
+
+  const updatedHistory = [
+    newHistory,
+    ...searchHistory.filter((item) => item.keyword !== newHistory.keyword),
+  ];
+
+  setSearchHistory(updatedHistory);
+  sessionStorage.setItem(
+    "dinhas_search_history",
+    JSON.stringify(updatedHistory)
+  );
 
     setSteps(
       processSteps.map(label => ({

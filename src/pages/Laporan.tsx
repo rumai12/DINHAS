@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import Layout from "../components/Layout";
 import { useNavigate } from "react-router-dom";
@@ -75,7 +74,7 @@ function formatDate(value: string) {
 
 export default function Laporan() {
   const navigate = useNavigate();
-
+  
   const [title, setTitle] = useState("Laporan Monitoring");
   const [keyword, setKeyword] = useState("-");
   const [period, setPeriod] = useState("-");
@@ -762,15 +761,6 @@ function GeneratePanel({
               Lihat Preview
             </button>
 
-            <button
-              disabled
-              title="Fitur ekspor file PowerPoint belum dihubungkan"
-              className="flex-1 py-2 rounded-lg text-white text-xs font-medium flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed"
-              style={{ backgroundColor: NAVY }}
-            >
-              <Download size={12} />
-              Download
-            </button>
           </div>
         </div>
       )}
